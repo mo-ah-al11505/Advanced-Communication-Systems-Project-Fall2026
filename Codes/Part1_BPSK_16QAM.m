@@ -1,31 +1,39 @@
 set(0, 'DefaultFigureWindowStyle', 'docked'); clear; clc;
-%% ======== Single Carrier Communication System ========
+%% ======= Advanced Communication Systems Project ======
+%  Part 1     : Single Carrier Communication System
 %  Modulation : BPSK and 16QAM
 %  Channel    : AWGN(0,No/2) (baseband equivalent)
 %  =====================================================
 
 %% ================ Variables Definition ===============
-Eb     = 1;        % normalized to 1
-Eb_No  = 1:1:30;   % Eb/No
-BER_B  = zeros(size(Eb_No));
-BER_16 = zeros(size(Eb_No));
+Eb     = 1;          % normalized to 1
+Eb_No  = 1 : 1 : 30; % Eb/No
 
-N_bits = 1e6;      % num of bits (large enough for low BER)
-Ns_B   = N_bits;   % num of symbols
-Ns_16  = N_bits/4; % num of symbols
-bits   = randi([0 1], N_bits, 1);
+BER_B  = zeros(size(Eb_No));      % BER of BPSK
+BER_16 = zeros(size(Eb_No));      % BER of 16QAM
+
+N_bits = 1e6;        % num. of bits (large enough for low BER)
+bits   = randi([0 1], N_bits, 1); % bits generation
 
 %% ==================== 1. Mapper ======================
+%  S represents the transmitted signal
+
 %  -------------- BPSK:  1 bit  per symbol -------------
-S_B = (2*bits - 1) * sqrt(Eb); % 1 -> sqrt(Eb), 0 -> -sqrt(Eb)
+% 1 -> sqrt(Eb), 0 -> -sqrt(Eb)
+S_B = (2*bits - 1) * sqrt(Eb);
 
 %  -------------- 16QAM: 4 bits per symbol -------------
-Eo = Eb/2.5;
+Eo = Eb/2.5; % from sectioon slides: "tutorial 04&05" slide 28
 
-S_16_temp = zeros(N_bits/2,1);
-for i = 1:1:length(S_16_temp)
-    temp = [bits(2*i), bits(2*i - 1)];
-    if temp == [0 0]
+%  Zero padding
+bits_16 = [bits; zeros(mod(N_bits/4), 1)];
+Ns_16   = length(bits_16)/4; % num. of symbols
+
+%  Generate 4ASK symbols
+S_16_temp = zeros(Ns_16*2, 1);
+for i = 1 : 1 : length(S_16_temp)
+    temp = [bits(2*i - 1), bits(2*i)];
+    if     temp == [0 0]
         S_16_temp(i) = -3;
     elseif temp == [0 1]
         S_16_temp(i) = -1;
@@ -36,56 +44,98 @@ for i = 1:1:length(S_16_temp)
     end
 end
 
+% Combine the each 2 4ASK symbols ...
+% into 1 symbol of I and Q components
 S_16 = zeros(Ns_16, 1);
-for i = 1:1:length(S_16)
-    S_16(i) = S_16_temp(2*i) + j * S_16_temp(2*i - 1); % I Q
+for i = 1 : 1 : length(S_16)
+    S_16(i) = S_16_temp(2*i - 1) + j * S_16_temp(2*i);
 end
+
 S_16 = S_16 * sqrt(Eo);
 
 
-for i = 1:1:length(Eb_No)
+% Clear the data that won't be needed anymore
+clear S_16_temp temp;
+
+
+for i = 1 : 1 : length(Eb_No)
     %% ==================== 2. Channel =====================
-    No = Eb / Eb_No(i);
+    %  W represents the noise    signal
+    %  X represents the recieved signal (output of the channel)
     
-    %------------------------- BPSK  -------------------------
-    W  = sqrt(No/2) .* randn(Ns_B,1); 
+    No   = Eb / Eb_No(i);
+    
+    %  ------------------------- BPSK  ---------------------
+    W    = sqrt(No/2) .* randn(N_bits, 1);
     X_B  = S_B + W;
     
-    %------------------------- 16QAM -------------------------
-    W = sqrt(No/2) .* (randn(Ns_16,1) + j*randn(Ns_16,1));
+    %  ------------------------- 16QAM ---------------------
+    W    = sqrt(No/2) .* (randn(Ns_16, 1) + j * randn(Ns_16, 1));
     X_16 = S_16 + W;
 
-    %% ==================== 2. Demapper ====================
+
+    % Clear the data that won't be needed anymore
+    clear W;
+
+    %% ==================== 3. Demapper ====================
+    %  bits_hat represents the bits estimation of the recieved signal
     %  ----------- BPSK: Decision boundary is 0 ------------
-    bits_B_hat  = X_B > 0; % X > 0 -> decide 1, X < 0 -> decide 0
+    %  X > 0 -> decide 1, X < 0 -> decide 0
+    bits_hat_B  = (X_B > 0);
 
-    %  16QAM: Decision boundaries per axis are 0 and ±2*sqrt(Eo)
-    XI_16  = real(X_16);
-    XQ_16  = imag(X_16);
-
-    b3_hat = XI_16 > 0;                     % sign of I
-    b2_hat = abs(XI_16) < 2*sqrt(Eo);       % inner vs outer on I
-    b1_hat = XQ_16 > 0;                     % sign of Q
-    b0_hat = abs(XQ_16) < 2*sqrt(Eo);       % inner vs outer on Q
-
-    bits_16_hat = [b0_hat, b1_hat, b2_hat, b3_hat]';
-    bits_16_hat = bits_16_hat(:);
+    %  16QAM: Decision boundaries per axis are 0 and ±2 * sqrt(Eo)
     
-    %% ================= 2. BER Calculator =================
-    %  ----------------------- BPSK  ------------------------
-    BER_B(i)  = mean(bits ~= bits_B_hat ); % ~= is for XOR
+    %  Divide the 16QAM symbols into 2 4ASK symbols (each of 2 bits)
+    XI_16  = real(X_16); % the 2 LSBs (b0, b1)
+    XQ_16  = imag(X_16); % the 2 MSBs (b2, b3)
+
+    %  We can derive the following conditions for bits estimation ...
+    %  from the constellation diagram
+    b0_hat = (XI_16 > 0);                   % sign of I
+    b1_hat = (abs(XI_16) < 2*sqrt(Eo));     % inner vs outer on I
+    b2_hat = (XQ_16 > 0);                   % sign of Q
+    b3_hat = (abs(XQ_16) < 2*sqrt(Eo));     % inner vs outer on Q
+    %  The diminsions of each matrix are (Ns_16 * 1)
+    %  Each row represents 1 bit of a symbol
+
+    bits_hat_16 = [b0_hat, b1_hat, b2_hat, b3_hat];
+    %  The diminsions are (Ns_16 * 4)
+    %  Each row represents 4 bits (1 symbol)
+
+    bits_hat_16 = bits_hat_16';
+    %  The diminsions are (4 * Ns_16)
+    %  Transpose the matrix to get each column...
+    %  represents the 1 symbol
+
+    bits_hat_16 = bits_hat_16(:);
+    %  The diminsions are ((4*Ns_16) * 1)
+    %  Put the columns one after another...
+    %  to get a column matrix represents the bits
+    
+    %% ================= 4. BER Calculation ================
+    %  (bits ~= bits_hat) acts as XOR, returning 1 for error...
+    %  and 0 for no error
+    %  mean() sums the 1s (num. of errors) and divides by...
+    %  the vector length (total bits), which equals P(A) = n(A)/n(S)
+    
+    %  ----------------------- BPSK  -----------------------
+    BER_B(i)  = mean(bits    ~= bits_hat_B );
 
     %  ----------------------- 16QAM -----------------------
-    BER_16(i) = mean(bits ~= bits_16_hat);
+    BER_16(i) = mean(bits_16 ~= bits_hat_16);
 
 end
 
 %% ==================== Theoretical BER ====================
+%  BER_theo represents the theritical BER
+%  The rules are from the section slides...
+%  "Tutorial 04&05"
+
 %  ------------------------- BPSK  -------------------------
-BER_B_theo  = 0.5   * erfc(sqrt(Eb_No));
+BER_theo_B  = (1/2) * erfc(sqrt(Eb_No));
 
 %  ------------------------- 16QAM -------------------------
-BER_16_theo = 0.375 * erfc(sqrt(Eb_No/2.5));
+BER_16_theo = (3/8) * erfc(sqrt(Eb_No/2.5));
 
 %% ======================= Plotting ========================
 Eb_No_dB = 10*log10(Eb_No);
@@ -94,7 +144,7 @@ figure;
 
 %  ------------------------- BPSK  -------------------------
 semilogy(Eb_No_dB, BER_B,       'b'  , 'LineWidth', 1); hold on;
-semilogy(Eb_No_dB, BER_B_theo,  'b--', 'LineWidth', 1); hold on;
+semilogy(Eb_No_dB, BER_theo_B,  'b--', 'LineWidth', 1); hold on;
 
 %  ------------------------- 16QAM -------------------------
 semilogy(Eb_No_dB, BER_16,      'r'  , 'LineWidth', 1); hold on;
