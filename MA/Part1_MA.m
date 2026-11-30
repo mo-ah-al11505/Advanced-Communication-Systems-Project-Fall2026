@@ -6,19 +6,19 @@ set(0, 'DefaultFigureWindowStyle', 'docked'); clear; clc;
 %  =====================================================
 
 %% ================ Variables Definition ===============
-Eb     = 1;   % normalized to 1
+Eb       = 1;   % normalized to 1
 Eb_No_dB = 0 : 1 : 15;
 Eb_No    = 10 .^ (Eb_No_dB / 10);
 
-BER_B  = zeros(size(Eb_No));      % BER of BPSK
-BER_Q1 = zeros(size(Eb_No));      % BER of QPSK (code 1)
-BER_Q2 = zeros(size(Eb_No));      % BER of QPSK (code 2)
-BER_8  = zeros(size(Eb_No));      % BER of 8PSK
-BER_16 = zeros(size(Eb_No));      % BER of 16QAM
-BER_F  = zeros(size(Eb_No));      % BER of BFSK
+BER_B    = zeros(size(Eb_No));      % BER of BPSK
+BER_Q1   = zeros(size(Eb_No));      % BER of QPSK (code 1)
+BER_Q2   = zeros(size(Eb_No));      % BER of QPSK (code 2)
+BER_8    = zeros(size(Eb_No));      % BER of 8PSK
+BER_16   = zeros(size(Eb_No));      % BER of 16QAM
+BER_F    = zeros(size(Eb_No));      % BER of BFSK
 
-N_bits = 1e6; % num. of bits (large enough for low BER)
-bits   = randi([0 1], N_bits, 1); % bits generation
+N_bits   = 1e6; % num. of bits (large enough for low BER)
+bits     = randi([0 1], N_bits, 1); % bits generation
 
 %  ------------------------- BFSK ----------------------
 %  Time variables
@@ -157,6 +157,7 @@ for i1= 1 : 1 : length(Eb_No)
 
     %  ------------------------- BFSK ----------------------
     W    = sqrt(No/dt) .* (randn(N_bits, length(t)) + j * randn(N_bits, length(t)));
+    %  AI modification: instead of No/2 -> No/dt, why?!!
     X_F  = S_F + W;
 
     %% ==================== 3. Demapper ====================
