@@ -79,8 +79,10 @@ for i1= 1 : 1 : length(Eb_No)
     No   = Eb / Eb_No(i1);
     
     %  ------------------------- BPSK ----------------------
-    h_B  = sqrt(1/2)  .* randn(N_bits, 1);
-    W    = sqrt(No/2) .* randn(N_bits, 1);
+    %  h and the noise must be COMPLEX (hr + j*hi) even for BPSK.
+    %  A real-only h is not Rayleigh and gives a wrong (much worse) BER.
+    h_B  = sqrt(1/2)  .* (randn(N_bits, 1) + j * randn(N_bits, 1));
+    W    = sqrt(No/2) .* (randn(N_bits, 1) + j * randn(N_bits, 1));
     X_B  = h_B .* S_B  + W;
     
     %  ------------------------- QPSK ----------------------
@@ -100,7 +102,7 @@ for i1= 1 : 1 : length(Eb_No)
     X_B = X_B ./ h_B;
     
     %  From the constellation diagram
-    bits_hat_B  = (X_B > 0);
+    bits_hat_B  = (real(X_B) > 0);   % X_B is complex: decide on the real part
 
     %  ----------- QPSK: Decision boundary is 0 ------------
     X_Q = X_Q ./ h_Q;
@@ -162,14 +164,25 @@ for i1= 1 : 1 : length(Eb_No)
 
 end
 
+%% ==================== Theoretical BER ================
+%  (Not required by the PDF, but it is a good sanity check)
+g = Eb_No;
+%  BPSK and Gray QPSK over Rayleigh fading (same BER)
+BER_theo_B  = 0.5 * (1 - sqrt(g ./ (1 + g)));
+%  16QAM over Rayleigh: Qr(k) = E[Q(sqrt(k * Eb/No * |h|^2))]
+Qr          = @(k) 0.5 * (1 - sqrt(k * g ./ (2 + k * g)));
+BER_theo_16 = (3*Qr(0.8) + 2*Qr(7.2) - Qr(20)) / 4;
+
 %% ======================= Plotting ====================
 figure;
 
 semilogy(Eb_No_dB, BER_B,  'r', 'LineWidth', 1); hold on;
 semilogy(Eb_No_dB, BER_Q,  'g', 'LineWidth', 1); hold on;
 semilogy(Eb_No_dB, BER_16, 'b', 'LineWidth', 1); hold on;
+semilogy(Eb_No_dB, BER_theo_B,  'k--', 'LineWidth', 1); hold on;
+semilogy(Eb_No_dB, BER_theo_16, 'k:' , 'LineWidth', 1); hold on;
 
 grid on; xlabel('Eb/No (dB)'); ylabel('BER');
 title ('BER vs Eb/No over Rayleigh flat fading channel');
-legend('BPSK', 'QPSK', '16QAM');
+legend('BPSK', 'QPSK', '16QAM', 'BPSK/QPSK (Theory)', '16QAM (Theory)');
 ylim([1e-6 1]);

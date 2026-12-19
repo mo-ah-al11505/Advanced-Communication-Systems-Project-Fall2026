@@ -6,14 +6,15 @@ set(0, 'DefaultFigureWindowStyle', 'docked'); clear; clc;
 %  =====================================================
 
 %% ================ Variables Definition ===============
-Eb     = 1;          % normalized to 1
-Eb_No  = 1 : 1 : 30; % Eb/No
+Eb       = 1;          % normalized to 1
+Eb_No_dB = 0 : 1 : 15; % Eb/No
+Eb_No    = 10 .^ (Eb_No_dB / 10);
 
-BER_B  = zeros(size(Eb_No));      % BER of BPSK
-BER_16 = zeros(size(Eb_No));      % BER of 16QAM
+BER_B    = zeros(size(Eb_No));      % BER of BPSK
+BER_16   = zeros(size(Eb_No));      % BER of 16QAM
 
-N_bits = 1e6;        % num. of bits (large enough for low BER)
-bits   = randi([0 1], N_bits, 1); % bits generation
+N_bits   = 1e6;        % num. of bits (large enough for low BER)
+bits     = randi([0 1], N_bits, 1); % bits generation
 
 %% ==================== 1. Mapper ======================
 %  S represents the transmitted signal
@@ -26,37 +27,29 @@ S_B = (2*bits - 1) * sqrt(Eb);
 Eo = Eb/2.5; % from sectioon slides: "tutorial 04&05" slide 28
 
 %  Zero padding
-bits_16 = [bits; zeros(mod(N_bits/4), 1)];
+bits_16 = [bits; zeros(mod(-N_bits,4), 1)];
 Ns_16   = length(bits_16)/4; % num. of symbols
 
 %  Generate 4ASK symbols
 S_16_temp = zeros(Ns_16*2, 1);
 for i = 1 : 1 : length(S_16_temp)
-    temp = [bits(2*i - 1), bits(2*i)];
+    temp = [bits_16(2*i - 1), bits_16(2*i)];
     if     temp == [0 0]
-        S_16_temp(i) = -3;
+        S_16_temp(i) = -3 * sqrt(Eo);
     elseif temp == [0 1]
-        S_16_temp(i) = -1;
+        S_16_temp(i) = -1 * sqrt(Eo);
     elseif temp == [1 1]
-        S_16_temp(i) =  1;
+        S_16_temp(i) =  1 * sqrt(Eo);
     elseif temp == [1 0]
-        S_16_temp(i) =  3;
+        S_16_temp(i) =  3 * sqrt(Eo);
     end
 end
 
-% Combine the each 2 4ASK symbols ...
-% into 1 symbol of I and Q components
+% Combine the each 2 4ASK symbols into 1 symbol of I and Q components
 S_16 = zeros(Ns_16, 1);
 for i = 1 : 1 : length(S_16)
     S_16(i) = S_16_temp(2*i - 1) + j * S_16_temp(2*i);
 end
-
-S_16 = S_16 * sqrt(Eo);
-
-
-% Clear the data that won't be needed anymore
-clear S_16_temp temp;
-
 
 for i = 1 : 1 : length(Eb_No)
     %% ==================== 2. Channel =====================
@@ -73,18 +66,15 @@ for i = 1 : 1 : length(Eb_No)
     W    = sqrt(No/2) .* (randn(Ns_16, 1) + j * randn(Ns_16, 1));
     X_16 = S_16 + W;
 
-
-    % Clear the data that won't be needed anymore
-    clear W;
-
     %% ==================== 3. Demapper ====================
     %  bits_hat represents the bits estimation of the recieved signal
     %  ----------- BPSK: Decision boundary is 0 ------------
     %  X > 0 -> decide 1, X < 0 -> decide 0
     bits_hat_B  = (X_B > 0);
 
+    %  -----------------------------------------------------
     %  16QAM: Decision boundaries per axis are 0 and ±2 * sqrt(Eo)
-    
+    %  -----------------------------------------------------
     %  Divide the 16QAM symbols into 2 4ASK symbols (each of 2 bits)
     XI_16  = real(X_16); % the 2 LSBs (b0, b1)
     XQ_16  = imag(X_16); % the 2 MSBs (b2, b3)
@@ -122,7 +112,7 @@ for i = 1 : 1 : length(Eb_No)
     BER_B(i)  = mean(bits    ~= bits_hat_B );
 
     %  ----------------------- 16QAM -----------------------
-    BER_16(i) = mean(bits_16 ~= bits_hat_16);
+    BER_16(i) = mean(bits ~= bits_hat_16(1:N_bits));
 
 end
 
@@ -138,8 +128,6 @@ BER_theo_B  = (1/2) * erfc(sqrt(Eb_No));
 BER_16_theo = (3/8) * erfc(sqrt(Eb_No/2.5));
 
 %% ======================= Plotting ========================
-Eb_No_dB = 10*log10(Eb_No);
-
 figure;
 
 %  ------------------------- BPSK  -------------------------

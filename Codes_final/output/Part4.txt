@@ -1,0 +1,11 @@
+BPSK  uncoded done
+BPSK  + Hamming(7,4) done
+BPSK  + Hamming(15,11) done
+QPSK  uncoded done
+16QAM uncoded done
+QPSK  + BCH(255,131) done
+16QAM + BCH(255,131) done
+
+(a) Minimum distance of the Hamming codes = 3
+    BPSK  + Hamming(7,4) beats uncoded BPSK from Eb/No = 6 dB
+    BPSK  + Hamming(15,11) beats uncoded BPSK from Eb/No = 5 dB
